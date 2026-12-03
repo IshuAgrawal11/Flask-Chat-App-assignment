@@ -1,31 +1,46 @@
-# Flask-Chat-App Docker Deployment Guide
+# Deployment Guide
 
-## 1. Overview & Modernization
-The original `Flask-Chat-App` (created ~3 years ago) was modernized to use an up-to-date tech stack and current security best practices:
-- **Dependencies (`requirements.txt`)**: Upgraded to `Flask==3.1.0`, `Flask-SocketIO==5.5.1`, `Werkzeug==3.1.3`, `gevent==24.11.1`, `gevent-websocket==0.10.1`, and `gunicorn==23.0.0`.
-- **Security & Configuration (`app.py`)**:
-  - Replaced `app.config['SECRET'] = "secret123"` with `app.config["SECRET_KEY"]` loaded from `SECRET_KEY` env var (falling back to `secrets.token_hex(32)`).
-  - Fixed the `cros_allowed_orgins="*"` typo to `cors_allowed_origins` with configurable allowed origins via `CORS_ALLOWED_ORIGINS`.
-  - Added security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`).
-  - Added input validation and length limits (`MAX_MESSAGE_LENGTH = 500`) on Socket.IO messages.
-  - Added a `/health` endpoint for container health checks.
-- **Frontend (`templates/index.html`)**:
-  - Updated Bootstrap (`5.3.3`), jQuery (`3.7.1`), and Socket.IO client (`4.8.1`).
-  - Changed `io.connect("http://localhost:5000")` to `io()` so it connects dynamically to the current host/port.
+## 1. Modernization Summary
 
-## 2. Dockerfile
+The original `Flask-Chat-App` was updated for current Python/Flask versions and security best practices:
+
+- **Dependencies ([requirements.txt](./requirements.txt)):** Upgraded to `Flask==3.1.0`, `Flask-SocketIO==5.5.1`, `Werkzeug==3.1.3`, `gevent==24.11.1`, `gevent-websocket==0.10.1`, and `gunicorn==23.0.0`.
+- **Backend ([app.py](./app.py)):**
+  - Replaced hardcoded `SECRET` with `SECRET_KEY` from the environment (`secrets.token_hex(32)` fallback).
+  - Fixed `cros_allowed_orgins` typo to `cors_allowed_origins` with configurable `CORS_ALLOWED_ORIGINS`.
+  - Added `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` headers.
+  - Added message validation (`MAX_MESSAGE_LENGTH = 500`) and a `/health` endpoint.
+- **Frontend ([templates/index.html](./templates/index.html)):** Updated Bootstrap (`5.3.3`), jQuery (`3.7.1`), and Socket.IO (`4.8.1`), and changed `io.connect("http://localhost:5000")` to `io()`.
+
+## 2. Multi-Stage Dockerfile
+
 ```dockerfile
-FROM python:3.12-slim
+# Stage 1: Builder
+FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-WORKDIR /app
+WORKDIR /build
 
-# Install dependencies first for better layer caching
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
+
+# Stage 2: Runtime
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+WORKDIR /app
+
+# Copy virtual environment from builder
+COPY --from=builder /opt/venv /opt/venv
 
 # Copy application code
 COPY app.py .
@@ -46,33 +61,23 @@ CMD ["gunicorn", "--worker-class", "geventwebsocket.gunicorn.workers.GeventWebSo
 
 ## 3. Commands Used
 
-### Build the Docker Image
 ```bash
-docker build -t flask-chat-app:latest ./Flask-Chat-App
-```
+# Build the image
+docker build -t flask-chat-app:latest .
 
-### Run the Docker Container
-```bash
+# Run the container
 docker run -d --name flask-chat-app \
   -p 5001:5000 \
   -e SECRET_KEY=$(openssl rand -hex 32) \
   -e CORS_ALLOWED_ORIGINS="http://localhost:5001,http://127.0.0.1:5001" \
   flask-chat-app:latest
-```
 
-### Verify Health Endpoint
-```bash
+# Verify health endpoint
 curl -s -i http://localhost:5001/health
 ```
 
 ## 4. Problems Faced & Resolutions
 
-1. **Port 5000 Already in Use on macOS**:
-   - *Problem*: `docker run -p 5000:5000` failed with `bind: address already in use` because macOS AirPlay Receiver (`ControlCenter`) listens on port `5000`.
-   - *Resolution*: Mapped host port `5001` to container port `5000` (`-p 5001:5000`) and updated `CORS_ALLOWED_ORIGINS` accordingly.
-2. **Missing WebSocket & Production Server Dependencies**:
-   - *Problem*: The original `requirements.txt` lacked `Flask-SocketIO` and a production WSGI/WebSocket server.
-   - *Resolution*: Added `Flask-SocketIO==5.5.1`, `gunicorn==23.0.0`, `gevent==24.11.1`, and `gevent-websocket==0.10.1` so Gunicorn serves Socket.IO WebSockets cleanly in production.
-3. **Hardcoded `localhost:5000` in Frontend & Flask Host**:
-   - *Problem*: `app.py` bound to `localhost` (unreachable from outside the container) and `index.html` hardcoded `io.connect("http://localhost:5000")`.
-   - *Resolution*: Bound Gunicorn to `0.0.0.0:5000` and updated `index.html` to use `io()`.
+- **Port 5000 in use on macOS:** `docker run -p 5000:5000` failed because macOS AirPlay Receiver uses port `5000`. Mapped host port `5001` to container port `5000` (`-p 5001:5000`) and updated `CORS_ALLOWED_ORIGINS`.
+- **Missing WebSocket server in `requirements.txt`:** Added `Flask-SocketIO`, `gunicorn`, `gevent`, and `gevent-websocket` so Gunicorn serves Socket.IO WebSockets in production.
+- **Hardcoded `localhost:5000`:** Bound Gunicorn to `0.0.0.0:5000` and updated `index.html` to use `io()`.

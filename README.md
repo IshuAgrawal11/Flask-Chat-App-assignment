@@ -1,53 +1,66 @@
-# Flask-Chat-App
+# Flask Chat App
 
-This is a simple chat application built using Flask and SocketIO. The application allows multiple users to join a chat room and send messages to each other in real-time.
+A real-time web chat application built with Flask and Socket.IO, containerized with a multi-stage Docker build.
 
-### Requirements
-- Python 3.x
-- Flask
-- Flask-SocketIO
+## Features
 
-### Installation
+- **Real-Time Messaging:** Broadcasts chat messages to all connected clients over WebSockets using Flask-SocketIO.
+- **Input Validation:** Strips whitespace, ignores empty messages, and enforces a 500-character message limit.
+- **Security Headers:** Sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` on all HTTP responses.
+- **Health Check Endpoint:** Exposes `GET /health` for container orchestration and readiness checks.
+- **Production-Ready Container:** Runs via Gunicorn (`GeventWebSocketWorker`) as a non-root user in a `python:3.12-slim` image.
 
-- Clone the repository:
+## Tech Stack & Prerequisites
 
-```bash
-  https://github.com/Deshan555/Flask-Chat-App.git
-```
+- **Python:** 3.12
+- **Backend:** Flask 3.1.0, Flask-SocketIO 5.5.1, Gunicorn 23.0.0, gevent 24.11.1, gevent-websocket 0.10.1
+- **Frontend:** Bootstrap 5.3.3, jQuery 3.7.1, Socket.IO Client 4.8.1
+- **Containerization:** Docker (optional, for containerized deployment)
 
-- Change directory to the project folder:
+## Quick Start
 
-```bash
-  cd Flask-Chat-App
-```
-
-- Install the required packages:
+### Run with Docker (Recommended)
 
 ```bash
-  pip install -r requirements.txt
+git clone git@github.com:IshuAgrawal11/Flask-Chat-App-assignment.git
+cd Flask-Chat-App-assignment
+docker build -t flask-chat-app:latest .
+docker run -d --name flask-chat-app \
+  -p 5001:5000 \
+  -e SECRET_KEY=$(openssl rand -hex 32) \
+  -e CORS_ALLOWED_ORIGINS="http://localhost:5001,http://127.0.0.1:5001" \
+  flask-chat-app:latest
 ```
 
-### Usage
-- Run the server:
+Open `http://localhost:5001` in your browser.
+
+### Run Locally (Python)
+
 ```bash
-  python app.py
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
 ```
 
-- Open your web browser and go to `http://localhost:5000`
+## Configuration
 
-- Enter a username and a chat room name to join or create a chat room.
+| Variable | Required | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `SECRET_KEY` | No | Random 32-byte hex | Flask session secret key |
+| `CORS_ALLOWED_ORIGINS` | No | `http://localhost:5000,http://127.0.0.1:5000` | Comma-separated allowed CORS origins |
+| `FLASK_HOST` | No | `0.0.0.0` | Host interface when running `app.py` directly |
+| `PORT` | No | `5000` | Port when running `app.py` directly |
 
-- Start chatting with other users in real-time.
+## Project Structure
 
-### Files
-- app.py: the main Flask application file.
-- templates/index.html: the HTML template for the chat room page.
-- static/style.css: the CSS file for styling the chat room page.
-- static/script.js: the JavaScript file for handling the SocketIO events.
-
-### Technologies Used
-- Flask - Web framework
-- SocketIO - Real-time communication
-- HTML/CSS/JS - Front-end development
-
-![screen-shot](https://github.com/Deshan555/Flask-Chat-App/blob/master/App.png)
+```text
+.
+├── app.py              # Flask application, Socket.IO handlers, security headers
+├── requirements.txt    # Python dependencies
+├── Dockerfile          # Multi-stage Docker build (builder + runtime)
+├── .dockerignore       # Files excluded from Docker build context
+├── DEPLOYMENT.md       # Deployment notes, commands, and troubleshooting
+└── templates/
+    └── index.html      # Chat room UI
+```
