@@ -6,33 +6,43 @@
 
     <meta charset="UTF-8">
 
-    <title>Title</title>
+    <title>Flask Chat App</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-GLhlTQ8iRABdZLl6O3oVMWSktQOp6b7In1Zl3/Jr59b6EGGoI1aFkw7cmDA6j6gD" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js" integrity="sha384-w76AqPfDkMBDXo30jS1Sgez6pr3x5MlQ1ZAGC+nuZB+EYdgRZgiwxhTBTkF7CXvN" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.3/jquery.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous"></script>
 </head>
 
 <body>
 
 <script type="text/javascript">
     $(document).ready(function(){
-      var socket = io.connect("http://localhost:5000")
+      var socket = io();
       socket.on('connect', function(){
-         socket.send("User Connected!!");
+         socket.send("User Connected!");
          });
 
     socket.on('message', function(data){
-       $('#messages').append($('<p>').text(data));
+       $('#messages').append($('<p class="mb-1">').text(data));
        });
 
     $('#send').on('click', function(){
-      socket.send($('#username').val() + ': '+ $('#message').val());
-      $('#message').val('');
+      var user = $('#username').val().trim() || 'Anonymous';
+      var msg = $('#message').val().trim();
+      if (msg) {
+        socket.send(user + ': ' + msg);
+        $('#message').val('');
+      }
+    });
+
+    $('#message').on('keypress', function(e){
+      if (e.which === 13) {
+        $('#send').click();
+      }
     });
 
     })
@@ -55,9 +65,9 @@
             </div>
           </div>
 
-            <div class="card-body" data-mdb-perfect-scrollbar="true" style="position: relative; height: 400px">
+            <div class="card-body" style="position: relative; height: 400px; overflow-y: auto;">
 
-              <p class="font-monospace" id="messages"></p>
+              <div class="font-monospace" id="messages"></div>
 
             </div>
 
